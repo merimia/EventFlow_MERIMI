@@ -52,9 +52,9 @@ d'indisponibilité.
 
 | Compte de démonstration | Rôle | Mot de passe |
 |---|---|---|
-| `user@eventflow.test` | membre | `password` |
-| `admin@eventflow.test` | administration | `password` |
-| `scanner@eventflow.test` | contrôle des billets | `password` |
+| `user@eventflow.test` | membre | `useruseruser` |
+| `admin@eventflow.test` | administration | `adminadminadmin` |
+| `scanner@eventflow.test` | contrôle des billets | `scannerscannerscanner` |
 
 Port déjà utilisé : copier `.env.example` en `.env` et changer le port concerné.
 Sous Windows, activer le backend **WSL 2** de Docker Desktop et récupérer le projet avec `git clone` (pas en ZIP).
