@@ -1,4 +1,6 @@
-# EventFlow : billetterie associative
+# EventFlow_MERIMI
+
+Projet EventFlow : billetterie associative
 
 Starter du module **Développement intégré** (BUT 3).
 Le starter fournit le socle technique : une API, un front, une authentification et l'infrastructure.
