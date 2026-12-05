@@ -24,7 +24,7 @@ export async function apiToken(
   const response = await request.post('/api/login', { data: user });
   expect(
     response.ok(),
-    `Connexion refusée pour ${user.email}. Mot de passe changé ? Voir docs/REALISATION.md (bonus B).`,
+    `Connexion refusée pour ${user.email}. Mot de passe changé ? Voir README.md (tests de bout en bout).`,
   ).toBeTruthy();
 
   return (await response.json()).token;

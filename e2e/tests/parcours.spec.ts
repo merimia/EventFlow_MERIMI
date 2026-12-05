@@ -27,7 +27,7 @@ test('événement payant : connexion, inscription, paiement Stripe de test, bill
   page,
   request,
 }) => {
-  test.skip(!STRIPE, 'Pas de clé Stripe de test : voir docs/REALISATION.md (bonus B).');
+  test.skip(!STRIPE, 'Pas de clé Stripe de test : voir README.md (tests de bout en bout).');
   event = await createEvent(request, 'E2E concert payant', 500);
 
   await login(page);

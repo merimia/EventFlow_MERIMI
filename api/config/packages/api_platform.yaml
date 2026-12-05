@@ -1,6 +1,6 @@
 api_platform:
     title: EventFlow API
-    description: 'Billetterie associative - starter du module Développement intégré'
+    description: 'Billetterie associative'
     version: 0.1.0
     formats:
         jsonld: ['application/ld+json']

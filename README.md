@@ -1,196 +1,253 @@
 # EventFlow_MERIMI
 
-Projet EventFlow : billetterie associative
+Projet EventFlow : billetterie associative.
 
-Starter du module **Développement intégré** (BUT 3).
-Le starter fournit le socle technique : une API, un front, une authentification et l'infrastructure.
-Votre travail consiste à **intégrer des briques hétérogènes** (paiement, files de messages, génération de documents, mail...) en suivant les [fiches tickets](docs/tickets/).
+Les membres d'une association s'inscrivent aux événements, paient en ligne (Stripe en mode test) et reçoivent par
+mail un billet PDF avec QR code. À l'entrée, les bénévoles contrôlent les billets avec leur téléphone.
+Projet réalisé dans le cadre du module **Développement intégré** (BUT 3).
+
+## Socle de départ et réalisations
+
+**Socle fourni par le module** : une API Symfony avec les événements et les comptes, l'authentification JWT, un front
+Angular (connexion et liste des événements), l'environnement Docker Compose, une première CI et un mail de test
+envoyé via RabbitMQ.
+
+**Réalisé dans ce projet** :
+
+| Fonctionnalité | Contenu |
+|---|---|
+| Inscription et jauge | s'inscrire, annuler, places restantes, aucune surréservation même en cas d'inscriptions simultanées |
+| Paiement en ligne | Stripe Checkout, webhook signé et traité une seule fois, libération des paiements abandonnés |
+| Billet par mail | PDF et QR code générés en arrière-plan, reprises en cas de panne |
+| Contrôle des billets (bonus) | application installable, lecture par la caméra, un billet n'est validé qu'une fois |
+| Tests de bout en bout (bonus) | Playwright : connexion, inscription, paiement de test, réception du billet |
+| Apparence | thème rose et beige crème, nouvelles polices |
+
+## Technologies
 
 | Brique | Techno | URL en local |
 |---|---|---|
 | Front | Angular 22 | http://localhost:4200 |
-| API + doc OpenAPI | Symfony 7.4 LTS + API Platform 5 | http://localhost:8000/api/docs |
-| Base de données | PostgreSQL 16 (branche `sqlite` : SQLite) | `localhost:5432` (eventflow / eventflow) |
+| API et documentation OpenAPI | Symfony 7.4 LTS + API Platform 5 | http://localhost:8000/api/docs |
+| Base de données | PostgreSQL 16 | `localhost:5432` (eventflow / eventflow) |
 | File de messages | RabbitMQ 4 | http://localhost:15672 (guest / guest) |
-| Boîte mail de dev | Mailpit | http://localhost:8025 |
-
-Comptes de démo : `user@eventflow.test` et `admin@eventflow.test`, mot de passe `password`.
-
-Tickets 1 à 3 et bonus A et B réalisés : choix, configuration Stripe, essai sur téléphone, tests de bout en bout et démonstrations dans [docs/REALISATION.md](docs/REALISATION.md). Compte de contrôle des billets : `scanner@eventflow.test`.
-
----
+| Boîte mail de développement | Mailpit | http://localhost:8025 |
+| Paiement | Stripe (mode test) | |
+| Application de contrôle installable | PWA servie par Caddy (profil `mobile`) | http://localhost:8080 |
 
 ## Démarrage
 
-Prérequis : **Git** et **Docker Desktop** (ou Docker Engine + Compose v2). Rien d'autre : ni PHP, ni Node, ni Postgres sur votre machine.
+Prérequis : **Git** et **Docker Desktop** (ou Docker Engine + Compose v2). Ni PHP, ni Node, ni PostgreSQL à installer.
 
 ```bash
-git clone <url-du-depot> eventflow
-cd eventflow
+git clone https://github.com/merimia/EventFlow_MERIMI.git
+cd EventFlow_MERIMI
 docker compose up
 ```
 
-Le premier lancement prend 3 à 5 minutes (téléchargement des images, `composer install`, `npm ci`).
-C'est prêt quand http://localhost:4200 affiche la page de connexion.
+Le premier lancement prend 3 à 5 minutes. C'est prêt quand http://localhost:4200 affiche la page de connexion.
+À chaque démarrage, le conteneur `api` installe les dépendances, génère les clés JWT, applique les migrations et
+crée les données de démonstration. Sans clé Stripe, tout fonctionne sauf le paiement, qui affiche un message
+d'indisponibilité.
 
-Le conteneur `api` prépare tout seul, à chaque démarrage :
-dépendances, clés JWT, attente de la base, migrations, files RabbitMQ, données de démo.
+| Compte de démonstration | Rôle | Mot de passe |
+|---|---|---|
+| `user@eventflow.test` | membre | `password` |
+| `admin@eventflow.test` | administration | `password` |
+| `scanner@eventflow.test` | contrôle des billets | `password` |
 
-### Windows
+Port déjà utilisé : copier `.env.example` en `.env` et changer le port concerné.
+Sous Windows, activer le backend **WSL 2** de Docker Desktop et récupérer le projet avec `git clone` (pas en ZIP).
 
-- Activez le backend **WSL 2** dans Docker Desktop.
-- Pour de meilleures performances, clonez le dépôt **dans WSL** (`\\wsl$\Ubuntu\home\...`) plutôt que dans `C:\`.
-- Fins de ligne et droits d'exécution : l'image Docker répare elle-même `docker-entrypoint.sh`, et `.gitattributes` force les fins de ligne LF. Récupérez quand même le projet avec **`git clone`** plutôt qu'en ZIP : un ZIP ne permet pas de récupérer les mises à jour (`git pull`) ni de pousser votre travail.
+### Configurer le paiement Stripe
 
-### macOS : base de données capricieuse ? Branche `sqlite`
+Clés de **test** uniquement (une clé « live » est refusée). Les fichiers ci-dessous sont ignorés par Git.
 
-Si PostgreSQL pose problème (conteneur qui redémarre en boucle, volume corrompu, puce Apple Silicon...), utilisez la branche `sqlite` :
+1. `api/.env.local` : `STRIPE_SECRET_KEY=sk_test_...`
+2. `.env` à la racine : `STRIPE_API_KEY=sk_test_...`
+3. `docker compose --profile stripe up -d stripe`, puis `docker compose logs stripe`
+4. `api/.env.local` : `STRIPE_WEBHOOK_SECRET=whsec_...` (affiché à l'étape 3)
 
-```bash
-git checkout sqlite
-docker compose down -v      # repart de zéro
-docker compose up
-```
-
-Sur cette branche, la base est un simple fichier SQLite géré par l'API : il n'y a plus de service `database`. Tout le reste est identique (RabbitMQ, Mailpit, front, CI).
-⚠️ **Choisissez une branche et restez-y** : les migrations Doctrine ne sont pas compatibles entre PostgreSQL et SQLite. Pour changer de branche, repartez de zéro avec `docker compose down -v`.
-
-### Ports déjà utilisés ?
-
-Copiez `.env.example` en `.env` (à la racine) et changez les ports concernés.
-
----
+Carte de test : `4242 4242 4242 4242`, date future, code à 3 chiffres.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    B[Navigateur] -->|:4200| F[front<br/>Angular dev server]
-    F -->|proxy /api| A[api<br/>Symfony + API Platform<br/>FrankenPHP]
+    B[Navigateur] -->|:4200| F[front<br/>Angular]
+    F -->|proxy /api| A[api<br/>Symfony + API Platform]
     A --> DB[(database<br/>PostgreSQL)]
     A -->|dépose des messages| Q[[rabbitmq]]
-    Q --> W[worker<br/>messenger:consume]
-    W -->|SMTP| M[mailpit]
+    Q --> W[worker]
+    W -->|mail avec billet| M[mailpit]
     W --> DB
-    S[Stripe] -.->|webhook, via stripe CLI<br/>profil "stripe"| A
+    T[scheduler<br/>chaque minute] --> DB
+    T --> Q
+    A <-->|sessions de paiement| S[Stripe]
+    S -.->|webhook, relayé par<br/>le service stripe| A
 ```
 
-- **front** : en dev, le serveur Angular relaie `/api/*` vers l'API ([proxy.conf.js](front/proxy.conf.js)), donc pas de souci de CORS.
-- **api** : FrankenPHP = serveur web + PHP dans un seul conteneur. Le code est monté depuis `./api`, et les modifications sont prises en compte sans redémarrage.
-- **worker** : même image que l'API. Il traite les messages asynchrones (mails, futurs billets PDF...) et redémarre automatiquement s'il plante.
-- **Authentification** : `POST /api/login` renvoie un JWT. Le front le stocke et l'[intercepteur](front/src/app/core/auth.interceptor.ts) l'ajoute à chaque appel `/api`. En cas de 401, retour à la page de connexion.
-
-### Où est quoi
+- **front** : le serveur Angular relaie `/api/*` vers l'API.
+- **api** : FrankenPHP (serveur web et PHP dans un seul conteneur).
+- **worker** : génère les billets et envoie les mails ; il redémarre seul s'il plante.
+- **scheduler** : libère les paiements abandonnés et redépose les billets restés en attente.
+- **Authentification** : `POST /api/login` renvoie un JWT, ajouté par le front à chaque appel.
 
 ```
-api/
-  src/Entity/Event.php            seule entité métier (+ règles d'accès API Platform)
-  src/Entity/User.php             utilisateur (non exposé dans l'API)
-  src/Command/SeedCommand.php     données de démo (app:seed)
-  src/Command/MailTestCommand.php test de la chaîne mail asynchrone
-  src/Controller/HealthController.php   /health : à enrichir (robustesse)
-  config/packages/security.yaml   firewalls JWT
-  config/packages/messenger.yaml  files async / failed, routage des messages
-  migrations/                     migrations Doctrine
-  tests/Api/                      tests d'API (exemple à imiter)
-front/
-  src/app/core/                   AuthService, intercepteur JWT, guard
-  src/app/events/                 liste des événements
-  src/app/login/                  page de connexion
-docs/tickets/                     ce que vous devez construire
-.github/workflows/ci.yml          pipeline CI
-compose.yaml                      tous les services
+api/src/
+  Entity/ Enum/ Repository/   données : événements, inscriptions, billets
+  Registration/               règles d'inscription
+  Payment/                    Stripe et webhook
+  Ticket/ Message*/           billet PDF et traitement en arrière-plan
+  State/ Dto/ Doctrine/       raccordement à API Platform
+  Controller/ Command/        webhook, téléchargement, contrôle, commandes
+front/src/app/                core, login, events, control
+e2e/                          tests de bout en bout
+compose.yaml                  tous les services
+.github/workflows/ci.yml      pipeline CI
 ```
 
----
+## Fonctionnement et choix techniques
 
-## Raccourcis `make`
+### Inscription et jauge
 
-Un [Makefile](Makefile) regroupe les commandes courantes. Tapez `make` pour la liste complète.
+| Route | Rôle |
+|---|---|
+| `POST /api/registrations` `{"eventId": 3}` | s'inscrire |
+| `GET /api/registrations` | **mes** inscriptions |
+| `DELETE /api/registrations/{id}` | annuler (la ligne passe à `cancelled`) |
+| `GET /api/events` | expose `remainingPlaces` et `myRegistrationStatus` |
+
+**Concurrence** (`RegistrationService::register`), quand A et B visent la dernière place :
+
+1. A ouvre une transaction et verrouille l'événement (`SELECT ... FOR UPDATE`).
+2. B demande le même verrou et **attend**.
+3. A compte les inscriptions actives, insère la sienne et valide : le verrou tombe.
+4. B obtient le verrou, recompte (la ligne de A est visible), constate « complet » : réponse 409.
+
+Une contrainte unique `(user_id, event_id)` interdit les doublons en base. Les places restantes sont **calculées**
+plutôt que stockées : aucun compteur à désynchroniser, au prix d'une requête de plus à la lecture.
+
+### Paiement
+
+Inscription `pending_payment` → page de paiement Stripe → webhook `POST /api/webhooks/stripe` → inscription `paid`
+→ génération du billet.
+
+- **Le webhook fait foi** : n'importe qui peut ouvrir l'adresse de succès. La signature prouve que l'appel vient de Stripe.
+- **Idempotence** : l'identifiant de chaque événement traité est une clé primaire, écrite dans la même transaction
+  que ses effets.
+- **La session doit correspondre** : le poste et la CI peuvent partager un compte Stripe de test et recevoir les
+  webhooks l'un de l'autre. Un paiement dont la session n'est pas celle de l'inscription est ignoré.
+- **Délai de 31 minutes** (Stripe en impose au moins 30), puis la place est libérée.
+- Une attente de paiement annulée ferme d'abord la session Stripe. Une inscription **payée** ne s'annule pas en ligne.
+
+### Billet PDF et QR code
+
+Le billet (identifiant aléatoire UUID v4) est créé **dans la même transaction** que la confirmation. Ensuite un
+message part dans RabbitMQ ; le worker génère le PDF et l'envoie par mail.
+
+### Contrôle des billets
+
+- Page « Contrôle » réservée à `ROLE_SCANNER` et aux administrateurs.
+- `POST /api/tickets/scan {"code": "..."}` répond `valid`, `already_used` (avec l'heure du premier scan) ou `unknown`.
+- **Une seule validation, même à deux scanners** : un unique `UPDATE ticket SET scanned_at = ... WHERE code = ...
+  AND scanned_at IS NULL`.
+- Un billet présenté à l'entrée ne peut plus être annulé.
+- QR code lu avec `jsQR`, car Safari sur iPhone n'a pas l'API `BarcodeDetector`.
+
+Version installable (le service worker n'est actif que dans la version compilée) :
 
 ```bash
-make up                                  # démarre tout et affiche les URL
-make down                                # arrête (les données sont conservées)
-make reset                               # ⚠ repart de zéro (base comprise)
-make logs s=worker                       # logs d'un service
-make entity n=Registration               # crée / modifie une entité
-make migration && make migrate           # génère puis applique une migration
-make component n=events/event-detail     # crée un composant Angular
-make require p=stripe/stripe-php         # ajoute une dépendance PHP
-make test                                # tous les tests
-make ci                                  # lint + tests, comme la CI
+docker compose --profile mobile up -d --build      # http://localhost:8080
 ```
 
-**`make` sous Windows** : il n'est pas installé par défaut. Deux options :
-- travailler dans **WSL** (recommandé, voir plus haut) : `sudo apt install make` ;
-- ou l'installer pour Git Bash : `winget install ezwinports.make`, puis lancer les commandes depuis **Git Bash** (pas PowerShell).
+#### Essai sur un téléphone
 
-Sans `make`, toutes les commandes restent utilisables telles quelles (section suivante).
-
-## Commandes utiles
-
-Toutes les commandes PHP s'exécutent **dans le conteneur** :
+La caméra exige HTTPS. ⚠️ Le tunnel rend l'application accessible à quiconque connaît l'adresse, en mode
+développement : changer d'abord **les trois** mots de passe de démonstration et arrêter le tunnel après l'essai.
 
 ```bash
-docker compose exec api php bin/console              # liste des commandes Symfony
-docker compose exec api php bin/console make:entity  # créer / modifier une entité
-docker compose exec api php bin/console make:migration
-docker compose exec api php bin/console doctrine:migrations:migrate
-docker compose exec api composer require stripe/stripe-php
-docker compose exec api php bin/phpunit              # tests API
-docker compose exec api vendor/bin/php-cs-fixer fix  # corrige le style PHP
-
-docker compose exec front npm test -- --watch=false  # tests front
-docker compose exec front npm run lint               # lint front
-docker compose exec front npm install <paquet>       # ajouter une dépendance front
-
-docker compose exec api php bin/console app:mail:test moi@test.fr   # mail via RabbitMQ -> Mailpit
-docker compose exec api php bin/console messenger:failed:show       # messages en échec
-docker compose exec api tail -f var/log/dev.log                     # logs Symfony
-
-docker compose logs -f worker      # suivre le worker
-docker compose stop rabbitmq       # simuler une panne... puis observer !
-docker compose down -v             # tout supprimer, base comprise (repartir de zéro)
+docker compose exec api php bin/console app:user:password admin@eventflow.test
+docker compose exec api php bin/console app:user:password user@eventflow.test
+docker compose exec api php bin/console app:user:password scanner@eventflow.test
+docker compose --profile tunnel up -d --build
+docker compose logs tunnel            # adresse https://....trycloudflare.com
+docker compose --profile tunnel stop tunnel
 ```
 
-**Autocomplétion dans l'IDE** : `vendor/` vit dans un volume Docker (bien plus rapide). Pour que VS Code / PhpStorm voient les classes Symfony, faites une copie locale : `docker compose cp api:/app/vendor ./api/`. Le dossier est ignoré par Git, refaites la copie après un `composer require`.
+Sur iPhone : ouvrir l'adresse dans Safari, se connecter avec le compte scanner, « Contrôle », « Ouvrir la caméra ».
+Pour installer : bouton Partager, puis « Sur l'écran d'accueil ».
 
-### Tester l'API à la main
+## Pannes à démontrer
 
-Swagger UI : http://localhost:8000/api/docs. Appelez `POST /api/login`, copiez le `token`, puis cliquez sur **Authorize**.
+| Panne | Comportement |
+|---|---|
+| Stripe injoignable | message lisible, la place est rendue aussitôt |
+| Worker arrêté | l'inscription réussit, le message attend dans RabbitMQ |
+| Mailpit arrêté | 3 nouvelles tentatives (2 s, 6 s, 18 s), puis file `failed` |
+| RabbitMQ arrêté | l'inscription réussit ; le `scheduler` redépose le billet au retour |
+| Message rejoué | rien n'est renvoyé, le code du billet ne change pas |
+| Réseau coupé au contrôle | la page annonce « NON vérifié » |
 
 ```bash
-TOKEN=$(curl -s -X POST localhost:8000/api/login -H 'Content-Type: application/json' \
-  -d '{"email":"user@eventflow.test","password":"password"}' | jq -r .token)
-curl -s localhost:8000/api/events -H "Authorization: Bearer $TOKEN"
+docker compose stop worker          # ou mailpit, rabbitmq ; puis « docker compose start ... »
+docker compose exec api php bin/console messenger:failed:show
+docker compose exec api php bin/console messenger:failed:retry <numéro> --force
+docker compose exec api php bin/console app:demo:concurrency --users=20 --capacity=3
+docker compose exec api php bin/console app:demo:double-scan --scanners=20
 ```
-
----
 
 ## Tests et CI
 
-| | Outil | Base utilisée |
-|---|---|---|
-| API | PHPUnit + `ApiTestCase` d'API Platform | SQLite jetable (`var/test.db`), recréée à chaque test |
-| Front | Vitest (via `ng test`) | appels HTTP simulés |
+```bash
+docker compose exec api php bin/phpunit                  # tests de l'API (base SQLite jetable)
+docker compose exec api vendor/bin/php-cs-fixer check    # style PHP
+docker compose exec front npm test -- --watch=false      # tests du front
+docker compose exec front npm run lint                   # style du front
+```
+
+### Tests de bout en bout
+
+| Scénario | Joué |
+|---|---|
+| Connexion → inscription payante → paiement Stripe de test → statut `paid` → billet PDF reçu | avec clé Stripe |
+| Connexion → inscription gratuite → billet PDF reçu | toujours |
+| Stripe inaccessible : message lisible, place rendue, aucun mail | sans clé Stripe |
+
+Sur une stack jetable, sans toucher à la base de développement (sans clé Stripe, retirer `--profile stripe`) :
+
+```bash
+docker compose -p eventflow-e2e -f compose.yaml -f compose.e2e.yaml --profile stripe up -d --build --wait
+docker compose -p eventflow-e2e -f compose.yaml -f compose.e2e.yaml run --rm e2e
+docker compose -p eventflow-e2e -f compose.yaml -f compose.e2e.yaml --profile stripe --profile e2e down -v
+```
+
+Le premier lancement télécharge l'image Playwright (environ 3,6 Go). En cas d'échec, le rapport est dans
+`e2e/playwright-report/`. La page de paiement appartient à Stripe : si elle change, adapter
+`e2e/tests/stripe-checkout.ts`.
+
+### Pipeline
 
 La CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) lance quatre jobs à chaque push :
 
-1. **api** : style PHP, validation de la config Symfony et du mapping Doctrine, tests.
-2. **front** : ESLint + Prettier, tests, build de production.
-3. **smoke** : `docker compose up` sur une machine vierge, puis login, liste des événements, front et envoi d'un mail via RabbitMQ. **C'est exactement la démo finale.** Si ce job est vert, votre projet démarre depuis un clone propre.
-4. **e2e** : après `smoke`, un navigateur déroule connexion, inscription, paiement Stripe de test et réception du billet ([détails](docs/REALISATION.md)).
+1. **api** : style PHP, validation de la configuration et du schéma, tests.
+2. **front** : ESLint et Prettier, tests, build de production.
+3. **smoke** : démarrage complet sur une machine vierge, puis vérifications.
+4. **e2e** : tests de bout en bout. Le paiement n'y est testé que si le dépôt contient le secret
+   `STRIPE_TEST_SECRET_KEY` (*Settings → Secrets and variables → Actions*) ; sinon un avertissement s'affiche.
 
----
+## Limites connues
+
+- Pas de remboursement automatique.
+- Si le worker s'arrête exactement entre l'envoi du mail et son enregistrement, le même billet peut partir deux fois.
+- Le contrôle des billets nécessite le réseau (pas de mode hors-ligne).
 
 ## Dépannage
 
 | Symptôme | Piste |
 |---|---|
-| `api` reste « starting » longtemps | Premier `composer install` en cours : `docker compose logs -f api` |
-| `exec docker-entrypoint: no such file` | Image construite avant la correction des fins de ligne : `docker compose build --no-cache api`, puis `docker compose up` |
-| `\r: command not found` dans un script lancé à la main | Fichier converti en CRLF par l'éditeur ou par Git : `git config --global core.autocrlf input`, puis re-cloner |
-| `Permission denied` sur `./bin/console` | Utilisez `php bin/console ...` (c'est ce que font le Makefile et Docker) |
-| La page Angular ne se recharge pas | La détection de changements par polling peut prendre 2 s. Sinon, `docker compose restart front` |
-| Les mails n'arrivent pas | `docker compose logs worker` et http://localhost:15672 (file `messages`) |
-| Postgres redémarre en boucle (Mac) | Branche `sqlite`, voir plus haut |
+| `api` reste « starting » longtemps | première installation en cours : `docker compose logs -f api` |
+| La page Angular ne se recharge pas | attendre quelques secondes, sinon `docker compose restart front` |
+| Les mails n'arrivent pas | `docker compose logs worker` et la file `messages` dans RabbitMQ |
+| L'inscription payante reste en attente | le service `stripe` tourne-t-il ? `STRIPE_WEBHOOK_SECRET` est-il à jour ? |
+| Repartir de zéro | `docker compose down -v` (efface la base et remet les mots de passe de démonstration) |

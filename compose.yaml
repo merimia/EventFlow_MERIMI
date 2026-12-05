@@ -72,7 +72,7 @@ services:
       start_period: 600s # premier démarrage : composer install
 
   # Consomme la file RabbitMQ (mails, génération de billets...).
-  # Il redémarre seul s'il plante, par exemple quand RabbitMQ est coupé : essayez !
+  # Il redémarre seul s'il plante, par exemple quand RabbitMQ est coupé.
   worker:
     build: ./api
     image: eventflow-api
@@ -139,7 +139,7 @@ services:
 
   # Bonus A : adresse https:// temporaire pour essayer la caméra sur un téléphone.
   # ⚠ Rend l'application accessible à QUICONQUE connaît l'adresse : changez d'abord les mots de passe
-  # de démonstration (voir docs/REALISATION.md) et arrêtez le tunnel après l'essai.
+  # de démonstration (voir README.md) et arrêtez le tunnel après l'essai.
   tunnel:
     image: cloudflare/cloudflared:latest
     profiles: [tunnel]

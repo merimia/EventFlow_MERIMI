@@ -1,6 +1,6 @@
 # Stack jetable pour les tests de bout en bout : base neuve, aucun port publié, donc elle tourne à côté
 # de l'environnement de développement sans toucher à ses données.
-#   docker compose -p eventflow-e2e -f compose.yaml -f compose.e2e.yaml ...   (voir docs/REALISATION.md)
+#   docker compose -p eventflow-e2e -f compose.yaml -f compose.e2e.yaml ...   (voir README.md)
 services:
   database:
     ports: !reset []
