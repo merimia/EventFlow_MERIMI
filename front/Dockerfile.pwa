@@ -1,0 +1,11 @@
+# Front compilé pour la production : c'est la seule version où le service worker (application installable) est actif.
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+RUN npx ng build
+
+FROM caddy:2-alpine
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist/front/browser /srv

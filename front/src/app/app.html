@@ -7,6 +7,9 @@
         (admin)
       }
     </span>
+    @if (auth.canScan()) {
+      <a routerLink="/control" class="nav-link">Contrôle</a>
+    }
     <button type="button" (click)="logout()">Déconnexion</button>
   }
 </header>

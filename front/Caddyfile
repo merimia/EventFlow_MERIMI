@@ -1,0 +1,18 @@
+:80 {
+	# La documentation interactive n'a rien à faire sur une adresse publique
+	handle /api/docs* {
+		respond 404
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		# Une nouvelle version doit être détectée tout de suite par le service worker
+		header /ngsw* Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}

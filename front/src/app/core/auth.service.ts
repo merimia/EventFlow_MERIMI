@@ -25,6 +25,10 @@ export class AuthService {
   readonly isAuthenticated = computed(() => this.payload() !== null);
   readonly email = computed(() => this.payload()?.username ?? null);
   readonly isAdmin = computed(() => this.payload()?.roles.includes('ROLE_ADMIN') ?? false);
+  /** Affichage seulement : c'est l'API qui refuse réellement les membres sans ce droit. */
+  readonly canScan = computed(
+    () => this.isAdmin() || (this.payload()?.roles.includes('ROLE_SCANNER') ?? false),
+  );
 
   login(email: string, password: string): Observable<{ token: string }> {
     return this.http
