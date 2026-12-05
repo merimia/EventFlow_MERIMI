@@ -24,50 +24,64 @@ import { EventItem, EventService } from './event.service';
     } @else {
       <ul class="cards">
         @for (event of events(); track event.id) {
-          <li class="card">
-            <h2>{{ event.title }}</h2>
-            <p>{{ event.startsAt | date: 'EEEE d MMMM y, HH:mm' }} · {{ event.location }}</p>
-            <p class="muted">
-              {{ event.remainingPlaces }} place(s) restante(s) sur {{ event.capacity }} ·
-              @if (event.priceCents > 0) {
-                {{ event.priceCents / 100 | currency: 'EUR' }}
-              } @else {
-                gratuit
-              }
+          <li class="card ticket" [class.past]="isPast(event)">
+            <p class="ticket-date" aria-hidden="true">
+              <span class="date-day">{{ event.startsAt | date: 'd' }}</span>
+              <span class="date-month">{{ event.startsAt | date: 'MMM y' }}</span>
             </p>
 
-            @if (isPast(event)) {
-              <p class="badge">Terminé</p>
-            } @else if (event.myRegistrationId) {
-              @if (event.myRegistrationStatus === 'pending_payment') {
-                <p class="badge">En attente de paiement</p>
-                <div class="actions">
-                  @if (event.myCheckoutUrl) {
-                    <button type="button" (click)="pay(event.myCheckoutUrl)">Payer</button>
-                  }
-                  <button type="button" [disabled]="busy()" (click)="cancel(event)">Annuler</button>
-                </div>
-              } @else {
-                <p class="badge">Inscrit</p>
-                <div class="actions">
-                  <button type="button" (click)="download(event)">Télécharger le billet</button>
-                  @if (event.myRegistrationStatus === 'confirmed') {
+            <div class="ticket-info">
+              <h2>{{ event.title }}</h2>
+              <p>{{ event.startsAt | date: 'EEEE d MMMM, HH:mm' }} · {{ event.location }}</p>
+              <p class="muted">
+                {{ event.remainingPlaces }} place(s) restante(s) sur {{ event.capacity }}
+              </p>
+            </div>
+
+            <div class="ticket-side">
+              <p class="price">
+                @if (event.priceCents > 0) {
+                  {{ event.priceCents / 100 | currency: 'EUR' }}
+                } @else {
+                  Gratuit
+                }
+              </p>
+
+              @if (isPast(event)) {
+                <p class="badge">Terminé</p>
+              } @else if (event.myRegistrationId) {
+                @if (event.myRegistrationStatus === 'pending_payment') {
+                  <p class="badge waiting">En attente de paiement</p>
+                  <div class="actions">
+                    @if (event.myCheckoutUrl) {
+                      <button type="button" (click)="pay(event.myCheckoutUrl)">Payer</button>
+                    }
                     <button type="button" [disabled]="busy()" (click)="cancel(event)">
                       Annuler
                     </button>
-                  }
-                </div>
+                  </div>
+                } @else {
+                  <p class="badge success">Inscrit</p>
+                  <div class="actions">
+                    <button type="button" (click)="download(event)">Télécharger le billet</button>
+                    @if (event.myRegistrationStatus === 'confirmed') {
+                      <button type="button" [disabled]="busy()" (click)="cancel(event)">
+                        Annuler
+                      </button>
+                    }
+                  </div>
+                }
+              } @else if (event.remainingPlaces === 0) {
+                <p class="badge">Complet</p>
+              } @else {
+                <button type="button" [disabled]="busy()" (click)="register(event)">
+                  S'inscrire
+                </button>
               }
-            } @else if (event.remainingPlaces === 0) {
-              <p class="badge">Complet</p>
-            } @else {
-              <button type="button" [disabled]="busy()" (click)="register(event)">
-                S'inscrire
-              </button>
-            }
+            </div>
           </li>
         } @empty {
-          <li>Aucun événement pour le moment.</li>
+          <li class="card empty">Aucun événement pour le moment.</li>
         }
       </ul>
     }

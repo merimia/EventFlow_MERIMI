@@ -1,15 +1,18 @@
 <header class="topbar">
   <a routerLink="/events" class="brand">EventFlow</a>
   @if (auth.isAuthenticated()) {
-    <span class="muted"
-      >{{ auth.email() }}
+    <nav class="nav">
+      <a routerLink="/events" routerLinkActive="active" class="nav-link">Événements</a>
+      @if (auth.canScan()) {
+        <a routerLink="/control" routerLinkActive="active" class="nav-link">Contrôle</a>
+      }
+    </nav>
+    <span class="user">
+      <span class="user-email">{{ auth.email() }}</span>
       @if (auth.isAdmin()) {
-        (admin)
+        <span class="role">admin</span>
       }
     </span>
-    @if (auth.canScan()) {
-      <a routerLink="/control" class="nav-link">Contrôle</a>
-    }
     <button type="button" (click)="logout()">Déconnexion</button>
   }
 </header>

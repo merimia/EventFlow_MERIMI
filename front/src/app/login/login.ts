@@ -7,31 +7,44 @@ import { AuthService } from '../core/auth.service';
   selector: 'app-login',
   imports: [ReactiveFormsModule],
   template: `
-    <h1>Connexion</h1>
-    <form [formGroup]="form" (ngSubmit)="submit()" class="card login">
-      <label for="email">Email</label>
-      <input id="email" type="email" formControlName="email" autocomplete="username" />
+    <div class="card login-ticket">
+      <section class="login-stub">
+        <p class="slogan">Soirées, concerts, ateliers : votre place est à un clic.</p>
+        <ul class="steps">
+          <li>Réservez votre place</li>
+          <li>Payez en ligne si l'événement est payant</li>
+          <li>Recevez votre billet par mail</li>
+        </ul>
+      </section>
 
-      <label for="password">Mot de passe</label>
-      <input
-        id="password"
-        type="password"
-        formControlName="password"
-        autocomplete="current-password"
-      />
+      <section class="login-panel">
+        <h1>Connexion</h1>
+        <form [formGroup]="form" (ngSubmit)="submit()" class="login">
+          <label for="email">Email</label>
+          <input id="email" type="email" formControlName="email" autocomplete="username" />
 
-      @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
-      }
+          <label for="password">Mot de passe</label>
+          <input
+            id="password"
+            type="password"
+            formControlName="password"
+            autocomplete="current-password"
+          />
 
-      <button type="submit" [disabled]="form.invalid || loading()">
-        {{ loading() ? 'Connexion…' : 'Se connecter' }}
-      </button>
-      <p class="muted">
-        Comptes de démo : user&#64;eventflow.test / admin&#64;eventflow.test, mot de passe «
-        password »
-      </p>
-    </form>
+          @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
+          }
+
+          <button type="submit" [disabled]="form.invalid || loading()">
+            {{ loading() ? 'Connexion…' : 'Se connecter' }}
+          </button>
+          <p class="muted">
+            Comptes de démo : user&#64;eventflow.test / admin&#64;eventflow.test, mot de passe
+            «&nbsp;password&nbsp;»
+          </p>
+        </form>
+      </section>
+    </div>
   `,
 })
 export class Login {

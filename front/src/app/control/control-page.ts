@@ -10,49 +10,52 @@ const SAME_CODE_PAUSE_MS = 3000;
   selector: 'app-control-page',
   imports: [DatePipe],
   template: `
-    <h1>Contrôle des billets</h1>
+    <div class="control">
+      <h1>Contrôle des billets</h1>
+      <p class="muted">Placez le QR code du billet devant la caméra.</p>
 
-    <video #video class="viewfinder" playsinline [hidden]="!cameraOn()"></video>
+      <video #video class="viewfinder" playsinline [hidden]="!cameraOn()"></video>
 
-    @if (!cameraOn()) {
-      <button type="button" (click)="startCamera()">Ouvrir la caméra</button>
-    }
-    @if (error(); as message) {
-      <p class="error" role="alert">{{ message }}</p>
-    }
-
-    <div aria-live="assertive">
-      @if (pending()) {
-        <p>Vérification…</p>
+      @if (!cameraOn()) {
+        <button type="button" (click)="startCamera()">Ouvrir la caméra</button>
       }
-      @if (result(); as scan) {
-        <section class="verdict" [class]="'verdict ' + scan.result">
-          @switch (scan.result) {
-            @case ('valid') {
-              <h2>Billet valide</h2>
-            }
-            @case ('already_used') {
-              <h2>Déjà utilisé</h2>
-              <p>Premier passage : {{ scan.firstScanAt | date: 'd MMMM à HH:mm:ss' }}</p>
-            }
-            @default {
-              <h2>Billet inconnu</h2>
-            }
-          }
-          @if (scan.eventTitle) {
-            <p>{{ scan.eventTitle }}</p>
-            <p>{{ scan.holderEmail }}</p>
-          }
-          <button type="button" (click)="next()">Suivant</button>
-        </section>
+      @if (error(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
       }
+
+      <div aria-live="assertive">
+        @if (pending()) {
+          <p>Vérification…</p>
+        }
+        @if (result(); as scan) {
+          <section class="verdict" [class]="'verdict ' + scan.result">
+            @switch (scan.result) {
+              @case ('valid') {
+                <h2>Billet valide</h2>
+              }
+              @case ('already_used') {
+                <h2>Déjà utilisé</h2>
+                <p>Premier passage : {{ scan.firstScanAt | date: 'd MMMM à HH:mm:ss' }}</p>
+              }
+              @default {
+                <h2>Billet inconnu</h2>
+              }
+            }
+            @if (scan.eventTitle) {
+              <p>{{ scan.eventTitle }}</p>
+              <p>{{ scan.holderEmail }}</p>
+            }
+            <button type="button" (click)="next()">Suivant</button>
+          </section>
+        }
+      </div>
+
+      <form class="card manual" (submit)="submitManual($event, code)">
+        <label for="code">Caméra indisponible ? Saisir le code du billet</label>
+        <input #code id="code" autocomplete="off" autocapitalize="none" spellcheck="false" />
+        <button type="submit" [disabled]="pending()">Vérifier</button>
+      </form>
     </div>
-
-    <form class="manual" (submit)="submitManual($event, code)">
-      <label for="code">Caméra indisponible ? Saisir le code du billet</label>
-      <input #code id="code" autocomplete="off" autocapitalize="none" spellcheck="false" />
-      <button type="submit" [disabled]="pending()">Vérifier</button>
-    </form>
   `,
 })
 export class ControlPage {
