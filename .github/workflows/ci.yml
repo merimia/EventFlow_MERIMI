@@ -1,4 +1,5 @@
-# Pipeline EventFlow : 3 jobs.
+# Pipeline EventFlow : 4 jobs.
+#   e2e   : connexion -> inscription -> paiement Stripe de test -> mail (Playwright), après smoke
 #   api   : lint PHP + config Symfony + tests PHPUnit (SQLite, aucun service requis)
 #   front : lint ESLint/Prettier + tests Vitest + build de production Angular
 #   smoke : "démo depuis un clone propre" -> docker compose up, puis on vérifie que tout répond
@@ -26,7 +27,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: amqp, intl, pdo_sqlite, pdo_pgsql
+          extensions: amqp, intl, pdo_sqlite, pdo_pgsql, gd
           tools: composer:v2
           coverage: none
 
@@ -110,10 +111,85 @@ jobs:
           echo "Le mail n'est jamais arrivé dans Mailpit" >&2
           exit 1
 
+      - name: Application installable (bonus A)
+        run: |
+          set -e
+          docker compose --profile mobile up -d --build pwa
+          for i in $(seq 1 30); do curl -fsS http://localhost:8080/ngsw.json >/dev/null && break; sleep 2; done
+          curl -fsS http://localhost:8080/manifest.webmanifest | jq -e '.display == "standalone"'
+          curl -fsS http://localhost:8080/ngsw-worker.js >/dev/null
+          # Le proxy /api fonctionne et le contrôle des billets reste protégé
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/api/tickets/scan)" = 401
+
       - name: Logs en cas d'échec
         if: failure()
         run: docker compose logs --tail 100
 
       - name: Arrêt
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile mobile down -v
+
+  # Bonus B : le parcours complet dans un vrai navigateur, sur une stack neuve.
+  # Le paiement n'est joué que si le dépôt a un secret STRIPE_TEST_SECRET_KEY (clé sk_test_...).
+  e2e:
+    name: Bout en bout (Playwright)
+    runs-on: ubuntu-latest
+    needs: [smoke]
+    env:
+      STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clés Stripe de test
+        run: |
+          set -eu
+          if [ -z "$STRIPE_TEST_SECRET_KEY" ]; then
+            echo "::warning::Secret STRIPE_TEST_SECRET_KEY absent : le paiement Stripe n'est PAS testé."
+            exit 0
+          fi
+          case "$STRIPE_TEST_SECRET_KEY" in
+            sk_test_*) ;;
+            *) echo "::error::STRIPE_TEST_SECRET_KEY doit être une clé de test (sk_test_...)"; exit 1 ;;
+          esac
+          echo "STRIPE_API_KEY=$STRIPE_TEST_SECRET_KEY" > .env
+          secret=$(docker compose --profile stripe run --rm --no-deps -T stripe listen --print-secret | tr -d '\r\n')
+          case "$secret" in
+            whsec_*) ;;
+            *) echo "::error::Secret de signature des webhooks non obtenu"; exit 1 ;;
+          esac
+          echo "::add-mask::$secret"
+          printf 'STRIPE_SECRET_KEY=%s\nSTRIPE_WEBHOOK_SECRET=%s\n' "$STRIPE_TEST_SECRET_KEY" "$secret" > api/.env.local
+
+      - name: Démarrage de la stack complète
+        run: docker compose up -d --build --wait --wait-timeout 600
+
+      - name: Relais des webhooks Stripe
+        if: env.STRIPE_TEST_SECRET_KEY != ''
+        run: |
+          docker compose --profile stripe up -d stripe
+          for i in $(seq 1 30); do
+            docker compose --profile stripe logs stripe | grep -q 'Ready!' && exit 0
+            sleep 2
+          done
+          echo "Le relais Stripe n'est pas prêt" >&2
+          exit 1
+
+      - name: Tests de bout en bout
+        run: docker compose run --rm -T e2e
+
+      - name: Rapport Playwright (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-playwright
+          path: e2e/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Logs en cas d'échec
+        if: failure()
+        run: docker compose --profile stripe logs --tail 100
+
+      - name: Arrêt
+        if: always()
+        run: docker compose --profile stripe --profile e2e down -v

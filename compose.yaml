@@ -89,6 +89,22 @@ services:
       api:
         condition: service_healthy
 
+  # Chaque minute : libère les paiements abandonnés, redépose les billets si RabbitMQ était coupé.
+  scheduler:
+    build: ./api
+    image: eventflow-api
+    volumes: *api-volumes
+    environment:
+      <<: *api-env
+      SKIP_SETUP: "1"
+    command: ["sh", "-c", "while true; do php bin/console app:maintenance; sleep 60; done"]
+    restart: unless-stopped
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+
   front:
     image: node:24-alpine
     working_dir: /app
@@ -109,19 +125,71 @@ services:
     depends_on:
       - api
 
+  # Bonus A : version de production du front (application installable), sur http://localhost:8080
+  #   docker compose --profile mobile up -d --build
+  pwa:
+    build:
+      context: ./front
+      dockerfile: Dockerfile.pwa
+    profiles: [mobile, tunnel]
+    ports:
+      - "${PWA_PORT:-8080}:80"
+    depends_on:
+      - api
+
+  # Bonus A : adresse https:// temporaire pour essayer la caméra sur un téléphone.
+  # ⚠ Rend l'application accessible à QUICONQUE connaît l'adresse : changez d'abord les mots de passe
+  # de démonstration (voir docs/REALISATION.md) et arrêtez le tunnel après l'essai.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://pwa:80"]
+    depends_on:
+      - pwa
+
   # Ticket 2 : relaie les webhooks Stripe (mode test) vers l'API.
   # Nécessite STRIPE_API_KEY=sk_test_... dans le .env racine.
   stripe:
     image: stripe/stripe-cli:latest
     profiles: [stripe]
-    command: ["listen", "--forward-to", "http://api:8000/api/webhooks/stripe"]
+    # Les versions récentes de la CLI exigent la liste des événements à relayer
+    command: ["listen", "--events", "checkout.session.completed,checkout.session.expired", "--forward-to", "http://api:8000/api/webhooks/stripe"]
     environment:
       STRIPE_API_KEY: ${STRIPE_API_KEY:-}
     depends_on:
       - api
+
+  # Bonus B : tests de bout en bout (Playwright), à lancer sur une stack démarrée
+  #   docker compose run --rm e2e
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.65.2-noble # même version que e2e/package.json
+    profiles: [e2e]
+    # Réseau partagé avec le front : le navigateur de test voit « localhost:4200 », l'adresse où Stripe revient
+    network_mode: "service:front"
+    working_dir: /e2e
+    volumes:
+      - ./e2e:/e2e
+      - e2e_node_modules:/e2e/node_modules
+    environment:
+      MAILPIT_URL: http://mailpit:8025
+      # Vaut « 1 » si la clé Stripe de test est renseignée dans .env ; la clé elle-même n'entre pas ici
+      E2E_STRIPE: ${STRIPE_API_KEY:+1}
+      # Seulement si vous avez changé les mots de passe de démonstration
+      E2E_USER_PASSWORD: ${E2E_USER_PASSWORD:-}
+      E2E_ADMIN_PASSWORD: ${E2E_ADMIN_PASSWORD:-}
+      CI: ${CI:-}
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
+    init: true
+    ipc: host # recommandé par Playwright pour Chromium
+    depends_on:
+      front:
+        condition: service_started
+      worker:
+        condition: service_healthy
 
 volumes:
   database_data:
   api_vendor:
   api_var:
   front_node_modules:
+  e2e_node_modules:

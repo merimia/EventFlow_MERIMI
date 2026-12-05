@@ -14,6 +14,8 @@ Votre travail consiste à **intégrer des briques hétérogènes** (paiement, fi
 
 Comptes de démo : `user@eventflow.test` et `admin@eventflow.test`, mot de passe `password`.
 
+Tickets 1 à 3 et bonus A et B réalisés : choix, configuration Stripe, essai sur téléphone, tests de bout en bout et démonstrations dans [docs/REALISATION.md](docs/REALISATION.md). Compte de contrôle des billets : `scanner@eventflow.test`.
+
 ---
 
 ## Démarrage
@@ -170,11 +172,12 @@ curl -s localhost:8000/api/events -H "Authorization: Bearer $TOKEN"
 | API | PHPUnit + `ApiTestCase` d'API Platform | SQLite jetable (`var/test.db`), recréée à chaque test |
 | Front | Vitest (via `ng test`) | appels HTTP simulés |
 
-La CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) lance trois jobs à chaque push :
+La CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) lance quatre jobs à chaque push :
 
 1. **api** : style PHP, validation de la config Symfony et du mapping Doctrine, tests.
 2. **front** : ESLint + Prettier, tests, build de production.
 3. **smoke** : `docker compose up` sur une machine vierge, puis login, liste des événements, front et envoi d'un mail via RabbitMQ. **C'est exactement la démo finale.** Si ce job est vert, votre projet démarre depuis un clone propre.
+4. **e2e** : après `smoke`, un navigateur déroule connexion, inscription, paiement Stripe de test et réception du billet ([détails](docs/REALISATION.md)).
 
 ---
 
