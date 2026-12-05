@@ -2,6 +2,10 @@ security:
     password_hashers:
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
 
+    role_hierarchy:
+        # Un administrateur peut aussi contrôler les billets à l'entrée
+        ROLE_ADMIN: [ROLE_USER, ROLE_SCANNER]
+
     providers:
         app_user_provider:
             entity:
@@ -35,8 +39,10 @@ security:
     access_control:
         - { path: ^/api/login$, roles: PUBLIC_ACCESS }
         - { path: ^/api/docs, roles: PUBLIC_ACCESS }
-        # Piste ticket 2 : le webhook Stripe n'a pas de JWT, il doit être public (et vérifier la signature !)
-        # - { path: ^/api/webhooks/stripe$, roles: PUBLIC_ACCESS }
+        # Le webhook Stripe n'a pas de JWT : il est public mais vérifie la signature
+        - { path: ^/api/webhooks/stripe$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/registrations, roles: ROLE_USER }
+        - { path: ^/api/tickets/scan$, roles: ROLE_SCANNER }
 
 when@test:
     security:

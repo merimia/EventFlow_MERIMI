@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <title>Billet · {{ event.title }}</title>
+    <style>
+        /* Mêmes couleurs que le front ; polices DejaVu, fournies avec dompdf */
+        @page { margin: 0; }
+        body { font-family: 'DejaVu Sans', sans-serif; color: #4a2c34; background: #faf3e6; text-align: center; margin: 0; padding: 40px; }
+        h1 { font-family: 'DejaVu Serif', serif; color: #93284f; font-size: 20px; margin-bottom: 4px; }
+        p { font-size: 12px; margin: 4px 0; }
+        img { width: 220px; margin: 16px 0 8px; }
+        .code { font-size: 10px; color: #7c5d60; }
+    </style>
+</head>
+<body>
+    <p>EventFlow · billet d'entrée</p>
+    <h1>{{ event.title }}</h1>
+    <p>{{ event.startsAt|date('d/m/Y à H:i', 'Europe/Paris') }}</p>
+    <p>{{ event.location }}</p>
+    <p><strong>{{ email }}</strong></p>
+    <img src="{{ qrCode }}" alt="QR code du billet">
+    <p class="code">{{ code }}</p>
+    <p>Présentez ce QR code à l'entrée.</p>
+</body>
+</html>

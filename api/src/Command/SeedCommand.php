@@ -28,6 +28,7 @@ final class SeedCommand
         $users = [
             ['user@eventflow.test', []],
             ['admin@eventflow.test', ['ROLE_ADMIN']],
+            ['scanner@eventflow.test', ['ROLE_SCANNER']],
         ];
         foreach ($users as [$email, $roles]) {
             if ($this->em->getRepository(User::class)->findOneBy(['email' => $email])) {
@@ -41,15 +42,16 @@ final class SeedCommand
 
         if (0 === $this->em->getRepository(Event::class)->count([])) {
             $events = [
-                ['Soirée jeux de société', 'Salle polyvalente', 30, '+7 days 19:00'],
-                ["Concert de l'orchestre étudiant", 'Amphi A', 200, '+14 days 20:30'],
-                ['Atelier réparation vélo', 'Parking IUT', 3, '+21 days 14:00'],
+                ['Soirée jeux de société', 'Salle polyvalente', 30, 0, '+7 days 19:00'],
+                ["Concert de l'orchestre étudiant", 'Amphi A', 200, 500, '+14 days 20:30'],
+                ['Atelier réparation vélo', 'Parking IUT', 3, 0, '+21 days 14:00'],
             ];
-            foreach ($events as [$title, $location, $capacity, $when]) {
+            foreach ($events as [$title, $location, $capacity, $priceCents, $when]) {
                 $this->em->persist((new Event())
                     ->setTitle($title)
                     ->setLocation($location)
                     ->setCapacity($capacity)
+                    ->setPriceCents($priceCents)
                     ->setStartsAt(new \DateTimeImmutable($when)));
             }
             $output->writeln(\count($events).' événements créés');

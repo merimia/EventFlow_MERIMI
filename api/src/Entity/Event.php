@@ -9,13 +9,13 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use App\Repository\EventRepository;
+use App\State\EventProvider;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Seule entité métier du starter.
- * Inscriptions, paiements, billets : tout le reste est à construire (voir docs/tickets).
+ * Un événement de l'association. Les inscriptions sont dans App\Entity\Registration.
  */
 #[ORM\Entity(repositoryClass: EventRepository::class)]
 #[ApiResource(
@@ -27,6 +27,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         new Delete(security: "is_granted('ROLE_ADMIN')"),
     ],
     order: ['startsAt' => 'ASC'],
+    provider: EventProvider::class,
 )]
 class Event
 {
@@ -55,6 +56,65 @@ class Event
     #[ORM\Column]
     #[Assert\Positive]
     private int $capacity = 50;
+
+    /** Prix en centimes d'euro. 0 = gratuit. Stripe refuse les montants inférieurs à 50 centimes. */
+    #[ORM\Column(options: ['default' => 0])]
+    #[Assert\PositiveOrZero]
+    #[Assert\Expression('value == 0 or value >= 50', message: 'Le prix doit être nul ou au moins égal à 50 centimes.')]
+    private int $priceCents = 0;
+
+    /** Non persisté : renseigné à la lecture par App\State\EventProvider. */
+    private int $takenPlaces = 0;
+
+    private ?Registration $myRegistration = null;
+
+    public function attachRegistrationInfo(int $takenPlaces, ?Registration $myRegistration): void
+    {
+        $this->takenPlaces = $takenPlaces;
+        $this->myRegistration = $myRegistration;
+    }
+
+    public function getRemainingPlaces(): int
+    {
+        return max(0, $this->capacity - $this->takenPlaces);
+    }
+
+    public function getMyRegistrationId(): ?int
+    {
+        return $this->myRegistration?->getId();
+    }
+
+    public function getMyRegistrationStatus(): ?string
+    {
+        return $this->myRegistration?->getStatus()->value;
+    }
+
+    public function getMyCheckoutUrl(): ?string
+    {
+        return $this->myRegistration?->getCheckoutUrl();
+    }
+
+    public function isPast(): bool
+    {
+        return null !== $this->startsAt && $this->startsAt <= new \DateTimeImmutable();
+    }
+
+    public function isFree(): bool
+    {
+        return 0 === $this->priceCents;
+    }
+
+    public function getPriceCents(): int
+    {
+        return $this->priceCents;
+    }
+
+    public function setPriceCents(int $priceCents): static
+    {
+        $this->priceCents = $priceCents;
+
+        return $this;
+    }
 
     public function getId(): ?int
     {
