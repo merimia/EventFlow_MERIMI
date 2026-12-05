@@ -1,0 +1,20 @@
+# Stack jetable pour les tests de bout en bout : base neuve, aucun port publié, donc elle tourne à côté
+# de l'environnement de développement sans toucher à ses données.
+#   docker compose -p eventflow-e2e -f compose.yaml -f compose.e2e.yaml ...   (voir docs/REALISATION.md)
+services:
+  database:
+    ports: !reset []
+  rabbitmq:
+    ports: !reset []
+  mailpit:
+    ports: !reset []
+  api:
+    ports: !reset []
+  front:
+    ports: !reset []
+    volumes:
+      # Cache de compilation Angular séparé de celui du serveur de développement
+      - e2e_angular_cache:/app/.angular
+
+volumes:
+  e2e_angular_cache:
