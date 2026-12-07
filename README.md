@@ -70,21 +70,6 @@ Clés de **test** uniquement (une clé « live » est refusée). Les fichiers ci
 
 Carte de test : `4242 4242 4242 4242`, date future, code à 3 chiffres.
 
-### Raccourcis make
-
-Le [Makefile](Makefile) fourni par le module regroupe les commandes courantes. `make` affiche la liste.
-
-| Commande | Effet |
-|---|---|
-| `make up` | démarre la stack et attend qu'elle soit prête |
-| `make down` | arrête les conteneurs, les données sont conservées |
-| `make test` | tests de l'API et du front |
-| `make lint` | vérifications de style et de configuration |
-| `make ci` | `lint` puis `test` |
-| `make reset` | ⚠ supprime la base et les dépendances, puis redémarre |
-
-`make` est présent sous Linux et macOS. Sous Windows, l'utiliser depuis WSL (Git Bash ne le fournit pas toujours).
-
 ## Architecture
 
 ```mermaid
